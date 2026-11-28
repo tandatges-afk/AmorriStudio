@@ -7,6 +7,7 @@ import './delivery.css';
 import './photo-feedback.css';
 import {PhotoCommentCard,usePhotoFeedback} from './PhotoFeedback';
 import {formatTimecode,parseTimecode} from '@/lib/domain/timecode';
+import {ReviewV2Video} from './ReviewV2Video';
 
 type Comment={id:string;name:string;text:string;seconds:number;createdAt:number;resolved:boolean};
 const time=formatTimecode;
@@ -226,7 +227,7 @@ export function ClientDelivery({eventId}:{eventId:string}){
       {busy&&<div className="delivery-message">Đang xác minh link và tải sản phẩm…</div>}
       {error&&<div role="alert" className="delivery-message delivery-error">{error}</div>}
       {data?.products.map(p=><section className="delivery-product" key={p.id}><div className="delivery-product-heading"><span>PRODUCT / {p.id}</span><h2>{p.name}</h2></div>
-        {(files[p.id]||[]).filter(f=>f.isVideo).map(f=><VideoReview key={f.id} eventId={eventId} productId={p.id} file={f} token={token}/>)}
+        {(files[p.id]||[]).filter(f=>f.isVideo).map(f=><ReviewV2Video key={f.id} eventId={eventId} productId={p.id} mediaId={f.id} title={f.name} token={token} legacy={<VideoReview eventId={eventId} productId={p.id} file={f} token={token}/>}/>)}
         {(files[p.id]||[]).some(f=>!f.isVideo)&&<PhotoProduct key={`${p.id}:${(data.selections[p.id]||[]).join(',')}`} eventId={eventId} productId={p.id} files={files[p.id]||[]} token={token} preselected={data.selections[p.id]||[]}/>}
         {mediaErrors[p.id]&&<p role="alert" className="delivery-alert">Không tải được media: {mediaErrors[p.id]}</p>}
         {!(files[p.id]||[]).length&&!mediaErrors[p.id]&&<p className="delivery-muted">Chưa có media Drive hiển thị. Hãy liên hệ Studio hoặc dùng bàn giao tương thích nếu đây là sản phẩm YouTube.</p>}

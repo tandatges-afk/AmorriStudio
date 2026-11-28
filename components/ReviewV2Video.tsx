@@ -1,0 +1,104 @@
+'use client';
+/** M5 additive viewer: V1 legacy stays untouched until a published V2 version exists. */
+import {useCallback,useEffect,useRef,useState,type ReactNode,type FormEvent} from 'react';
+type Rate={numerator:number;denominator:number};
+type Version={videoVersionId:string;totalFrames:number;previewFps:Rate;publishedAt:number};
+type Comment={id:string;frameIndex:number;name:string;text:string;resolved:boolean;createdAt:number};
+type Payload={comments:Comment[];videoVersionId:string};
+const enc=encodeURIComponent;
+const fmt=(seconds:number)=>{
+ const s=Math.max(0,Math.floor(seconds));return `${Math.floor(s/3600)?String(Math.floor(s/3600)).padStart(2,'0')+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+};
+export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy}:{eventId:string;productId:string;mediaId:string;token:string;title:string;legacy:ReactNode}){
+ const [versions,setVersions]=useState<Version[]|null>(null);
+ const [selected,setSelected]=useState('');const [comments,setComments]=useState<Comment[]>([]);
+ const [url,setUrl]=useState('');const [error,setError]=useState('');
+ const [name,setName]=useState('');const [message,setMessage]=useState('');const [sending,setSending]=useState(false);
+ const [frame,setFrame]=useState(0);
+ const player=useRef<HTMLVideoElement>(null);
+ const version=versions?.find(x=>x.videoVersionId===selected);
+ const base=`/api/delivery/${enc(eventId)}`;
+ const headers={'x-amorri-delivery-token':token};
+ const req=useCallback(async(url:string,init:RequestInit={})=>{
+   const r=await fetch(url,{...init,cache:'no-store',headers:{...headers,...init.headers}});
+   const data=await r.json();if(!r.ok)throw Error(String(data.code||data.error||`HTTP_${r.status}`));return data;
+ },[token]);
+ useEffect(()=>{let mounted=true;
+  void req(`${base}/review-versions-v2?productId=${enc(productId)}&mediaId=${enc(mediaId)}`)
+    .then((x:{versions:Version[]})=>{if(!mounted)return;const list=Array.isArray(x.versions)?x.versions:[];setVersions(list);setSelected(list[0]?.videoVersionId||'');})
+    .catch(()=>{if(mounted)setVersions([]);});
+  return()=>{mounted=false;};
+ },[base,productId,mediaId,req]);
+ const scoped=version?`productId=${enc(productId)}&mediaId=${enc(mediaId)}&videoVersionId=${enc(version.videoVersionId)}`:'';
+ const loadComments=useCallback(async()=>{
+  if(!scoped)return;
+  try{const data=await req(`${base}/reviews-v2?${scoped}`) as Payload;setComments(data.comments||[]);}
+  catch(e){setError(e instanceof Error?e.message:'Không đọc được góp ý');}
+ },[req,base,scoped]);
+ const loadPlayback=useCallback(async(keepAt=0)=>{
+  if(!scoped)return;
+  try{
+   const v=await req(`${base}/review-playback-v2?${scoped}`) as {url:string};
+   if(!v.url||!v.url.startsWith('https://'))throw Error('M5_BAD_PLAYBACK');
+   setUrl(v.url);if(keepAt>0)pendingTime.current=keepAt;
+  }catch(e){setError(e instanceof Error?e.message:'Không phát được video');}
+ },[req,base,scoped]);
+ const pendingTime=useRef(0);const retry=useRef(0);
+ useEffect(()=>{
+  if(!version)return;
+  retry.current=0;setUrl('');setComments([]);setError('');setFrame(0);
+  void loadPlayback();void loadComments();
+ },[selected,loadPlayback,loadComments,version?.videoVersionId]);
+ const snapFrame=()=>{
+  if(!version)return 0;
+  const t=player.current?.currentTime||0;
+  return Math.min(version.totalFrames-1,Math.max(0,Math.floor(t*version.previewFps.numerator/version.previewFps.denominator)));
+ };
+ const seek=(f:number)=>{if(!version||!player.current)return;
+  player.current.currentTime=f*version.previewFps.denominator/version.previewFps.numerator;setFrame(f);
+ };
+ const submit=async(e:FormEvent)=>{
+  e.preventDefault();if(!version)return;
+  setSending(true);setError('');
+  try{
+   await req(`${base}/reviews-v2?${scoped}`,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({videoVersionId:version.videoVersionId,frameIndex:frame,name:name.trim(),text:message.trim()})});
+   setMessage('');await loadComments();
+  }catch(e){setError(e instanceof Error?e.message:'Không gửi được bình luận');}
+  finally{setSending(false);}
+ };
+ if(versions===null)return <div className="delivery-player-loading">Đang kiểm tra phiên bản video…</div>;
+ if(versions.length===0)return <>{legacy}</>;
+ return <section className="delivery-video" aria-label="Duyệt video theo phiên bản">
+  <div className="delivery-video-main">
+   <h4>{title}</h4>
+   <label>Phiên bản review{' '}
+    <select value={selected} onChange={e=>setSelected(e.target.value)}>
+     {versions.map(v=><option key={v.videoVersionId} value={v.videoVersionId}>{v.videoVersionId.replace(/^VER_/,'').replace(/^V0+/,'V')}</option>)}
+    </select>
+   </label>
+   {url?<video key={selected} ref={player} src={url} controls playsInline preload="metadata"
+     onTimeUpdate={()=>setFrame(snapFrame())}
+     onLoadedMetadata={e=>{if(pendingTime.current>0&&pendingTime.current<e.currentTarget.duration){e.currentTarget.currentTime=pendingTime.current;}pendingTime.current=0;}}
+     onError={()=>{if(retry.current===0){retry.current=1;void loadPlayback(player.current?.currentTime||0);}else{setError('Không phát được preview. Kiểm tra đồng bộ RustFS.');}}}/>
+     :<p className="delivery-muted">Đang chuẩn bị video 1080p…</p>}
+   {version&&<p className="delivery-muted">Mốc review: ~{fmt(frame*version.previewFps.denominator/version.previewFps.numerator)} · Frame {frame+1}/{version.totalFrames}. Không tự động đồng nhất với frame Premiere nếu chưa xác minh căn chỉnh.</p>}
+  </div>
+  <aside className="delivery-review">
+   <h4>Góp ý theo phiên bản</h4>
+   <div className="delivery-comments">
+    {comments.map(c=><div className="delivery-comment" key={c.id}>
+     <button type="button" onClick={()=>seek(c.frameIndex)}>▶ {version?fmt(c.frameIndex*version.previewFps.denominator/version.previewFps.numerator):'00:00'}</button>
+     <strong>{c.name}</strong><span>{c.resolved?'✓ Đã xử lý':'Cần xử lý'}</span><p>{c.text}</p>
+    </div>)}
+    {!comments.length&&<p className="delivery-muted">Chưa có góp ý ở phiên bản này.</p>}
+   </div>
+   <form onSubmit={submit} className="delivery-form">
+    <label>Tên người góp ý<input required maxLength={60} value={name} onChange={e=>setName(e.target.value)}/></label>
+    <label>Nội dung<textarea required maxLength={2000} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Dừng video đúng vị trí muốn góp ý…"/></label>
+    <button type="submit" disabled={sending}>{sending?'Đang gửi…':'Gửi góp ý tại mốc này'}</button>
+   </form>
+   {error&&<div role="alert" className="delivery-alert">{error}</div>}
+  </aside>
+ </section>;
+}

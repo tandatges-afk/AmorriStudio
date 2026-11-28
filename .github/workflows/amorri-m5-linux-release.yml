@@ -1,0 +1,92 @@
+name: Amorri M5 Linux release (isolated)
+on:
+  push:
+    branches:
+      - 'release/m5-one-event-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NODE_ENV: production
+      CI: '1'
+      NEXT_PUBLIC_AMORRI_AUTH_BACKEND: local
+      AMORRI_DATABASE_BACKEND: postgres
+      AMORRI_AUTH_BACKEND: local
+      AMORRI_STORAGE_BACKEND: s3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Refuse tracked credentials or unexpected branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" == release/m5-one-event-* ]] || exit 2
+          [[ "$(git rev-parse HEAD^)" == "ef5848589c9f982e91addf57130ede87665130ae" ]] || { echo "BASE_COMMIT_CHANGED_STOP" >&2; exit 2; }
+          [[ "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 17 ]] || { echo "UNEXPECTED_COMMIT_FILE_COUNT_STOP" >&2; exit 2; }
+          if git ls-files | grep -Ei '(^|/)(\.env($|\.(local|production|development|test)$)|id_rsa($|\.)|.*\.(pem|p12|pfx|key)$)' ; then
+            echo 'TRACKED_CREDENTIAL_LIKE_FILE_STOP' >&2
+            exit 2
+          fi
+          test -f app/admin/video-review-v2/page.tsx
+          test -f app/api/admin/premiere-video/publish-v2/route.ts
+          test -f 'app/api/delivery/[eventId]/review-playback-v2/route.ts'
+          test -f 'app/api/delivery/[eventId]/review-versions-v2/route.ts'
+      - name: Install, unit tests, TypeScript, Linux Next.js build
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --include=dev --no-audit --no-fund
+          node --test tests/premiere-review-m4-core.test.mjs tests/premiere-review-m5.test.mjs
+          npm run typecheck
+          npm run build -- --webpack
+          test -f .next/BUILD_ID
+      - name: Verify compiled M5 routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          p=pathlib.Path('.next/server/app-paths-manifest.json')
+          m=json.loads(p.read_text())
+          required={
+              '/admin/video-review-v2/page',
+              '/api/admin/premiere-video/publish-v2/route',
+              '/api/delivery/[eventId]/review-playback-v2/route',
+              '/api/delivery/[eventId]/review-versions-v2/route',
+          }
+          missing=required-set(m)
+          if missing: raise SystemExit('COMPILED_ROUTES_MISSING: '+', '.join(sorted(missing)))
+          print('COMPILED_M5_ROUTES_PASS')
+          PY
+      - name: Package immutable Linux release (no .env or node_modules)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/amorri-m5-release"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/amorri-m5-release"
+          cp -a .next "$RUNNER_TEMP/amorri-m5-release/.next"
+          printf '{"commit":"%s"}\n' "$GITHUB_SHA" > "$RUNNER_TEMP/amorri-m5-release/release-info.json"
+          mkdir -p dist
+          tar -czf dist/amorri-m5-linux.tar.gz \
+            --exclude='./.next/cache' \
+            -C "$RUNNER_TEMP/amorri-m5-release" .
+          (cd dist && sha256sum amorri-m5-linux.tar.gz > amorri-m5-linux.sha256)
+          printf '%s\n' "$GITHUB_SHA" > dist/commit.txt
+          test -s dist/amorri-m5-linux.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amorri-m5-linux-${{ github.sha }}
+          path: dist/*
+          retention-days: 3
+          if-no-files-found: error
