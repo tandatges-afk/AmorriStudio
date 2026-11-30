@@ -1,8 +1,8 @@
-name: Amorri M5 Resolve Linux release
+name: Amorri M5 Resolve Both Linux release
 on:
   push:
     branches:
-      - 'release/m5-resolve-*'
+      - 'release/m5-resolve-both-*'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,9 +31,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" == release/m5-resolve-* ]] || exit 2
-          [[ "$(git rev-parse HEAD^)" == "3e18a493f20e7cd57e9a8abd0f7b8b4ae046ae34" ]] || { echo "BASE_COMMIT_CHANGED_STOP" >&2; exit 2; }
-          [[ "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 5 ]] || { echo "UNEXPECTED_COMMIT_FILE_COUNT_STOP" >&2; exit 2; }
+          [[ "$GITHUB_REF_NAME" == release/m5-resolve-both-* ]] || exit 2
+          [[ "$(git rev-parse HEAD^)" == "91a2abb2ddf1694c5f32195495a1949000bdbcd1" ]] || { echo "BASE_COMMIT_CHANGED_STOP" >&2; exit 2; }
+          [[ "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 3 ]] || { echo "UNEXPECTED_COMMIT_FILE_COUNT_STOP" >&2; exit 2; }
           if git ls-files | grep -Ei '(^|/)(\.env($|\.(local|production|development|test)$)|id_rsa($|\.)|.*\.(pem|p12|pfx|key)$)' ; then
             echo 'TRACKED_CREDENTIAL_LIKE_FILE_STOP' >&2
             exit 2
