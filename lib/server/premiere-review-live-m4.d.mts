@@ -23,3 +23,7 @@ export function m4GuestPost(options:{
   database:M4Database;
   now?:()=>number;
 }):Promise<unknown>;
+
+export const resolvePilotScope:Readonly<M4Scope>;
+export function resolvePilotEnabled(scope:unknown,env?:Record<string,string|undefined>):boolean;
+export function m5ResolvePilot(options:{scope:Record<string,string>;body:unknown;authorizeAdmin:()=>boolean|Promise<boolean>;assertProduct:(scope:M4Scope)=>boolean|Promise<boolean>;database:M4Database;env?:Record<string,string|undefined>;now?:()=>number}):Promise<unknown>;

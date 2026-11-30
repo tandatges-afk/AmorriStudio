@@ -1,8 +1,8 @@
-name: Amorri M5 Linux release (isolated)
+name: Amorri M5 Resolve Linux release
 on:
   push:
     branches:
-      - 'release/m5-one-event-*'
+      - 'release/m5-resolve-*'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,9 +31,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" == release/m5-one-event-* ]] || exit 2
-          [[ "$(git rev-parse HEAD^)" == "ef5848589c9f982e91addf57130ede87665130ae" ]] || { echo "BASE_COMMIT_CHANGED_STOP" >&2; exit 2; }
-          [[ "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 17 ]] || { echo "UNEXPECTED_COMMIT_FILE_COUNT_STOP" >&2; exit 2; }
+          [[ "$GITHUB_REF_NAME" == release/m5-resolve-* ]] || exit 2
+          [[ "$(git rev-parse HEAD^)" == "3e18a493f20e7cd57e9a8abd0f7b8b4ae046ae34" ]] || { echo "BASE_COMMIT_CHANGED_STOP" >&2; exit 2; }
+          [[ "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 5 ]] || { echo "UNEXPECTED_COMMIT_FILE_COUNT_STOP" >&2; exit 2; }
           if git ls-files | grep -Ei '(^|/)(\.env($|\.(local|production|development|test)$)|id_rsa($|\.)|.*\.(pem|p12|pfx|key)$)' ; then
             echo 'TRACKED_CREDENTIAL_LIKE_FILE_STOP' >&2
             exit 2
@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --include=dev --no-audit --no-fund
-          node --test tests/premiere-review-m4-core.test.mjs tests/premiere-review-m5.test.mjs
+          node --test tests/premiere-review-m4-core.test.mjs tests/premiere-review-m5.test.mjs tests/premiere-resolve-pilot.test.mjs
           npm run typecheck
           npm run build -- --webpack
           test -f .next/BUILD_ID
@@ -62,6 +62,7 @@ jobs:
           required={
               '/admin/video-review-v2/page',
               '/api/admin/premiere-video/publish-v2/route',
+              '/api/admin/premiere-video/comments-v2/resolve/route',
               '/api/delivery/[eventId]/review-playback-v2/route',
               '/api/delivery/[eventId]/review-versions-v2/route',
           }
@@ -86,7 +87,7 @@ jobs:
           test -s dist/amorri-m5-linux.tar.gz
       - uses: actions/upload-artifact@v4
         with:
-          name: amorri-m5-linux-${{ github.sha }}
+          name: amorri-m5-resolve-linux-${{ github.sha }}
           path: dist/*
           retention-days: 3
           if-no-files-found: error
