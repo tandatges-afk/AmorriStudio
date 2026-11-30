@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {finalInput,finalEnabled,assertFinalProof,sameRate} from '../lib/server/premiere-final-policy.mjs';
+import {validateMeta} from '../lib/server/premiere-final-sync.mjs';
+import {m5ResolveFinal} from '../lib/server/premiere-review-live-m4.mjs';
+const scope={eventId:'event-test',productId:'product-test',mediaId:'drive-file-1234',videoVersionId:'VER_NEW'},fps={numerator:30000,denominator:1001},hash='ab'.repeat(32);
+const body={scope,sequenceId:'sequence-id',sequenceFps:fps,sequenceStartFrame:0,expectedSha256:hash,expectedFrames:6625};
+const env={AMORRI_VIDEO_V2_LIVE_ENABLED:'1',AMORRI_VIDEO_V2_M5_ENABLED:'1',AMORRI_M5_ALLOW_PUBLISH:'1',AMORRI_DATABASE_BACKEND:'postgres',AMORRI_AUTH_BACKEND:'local',AMORRI_STORAGE_BACKEND:'s3',AMORRI_M5_ALLOWED_EVENT_IDS:scope.eventId};
+const m={id:scope.mediaId,mimeType:'video/mp4',size:'100000',md5Checksum:'a'.repeat(32),modifiedTime:'2026-11-30T00:00:00Z',trashed:false};
+test('strict final request',()=>{assert.deepEqual(finalInput(body),body);for(const x of [{...body,extra:1},{...body,expectedSha256:'bad'},{...body,expectedFrames:0},{...body,sequenceStartFrame:1},{...body,scope:{...scope,mediaId:'../evil'}}])assert.throws(()=>finalInput(x));});
+test('explicit allowlist and publish switch',()=>{assert.equal(finalEnabled(scope,env),true);assert.equal(finalEnabled({...scope,eventId:'other'},env),false);assert.equal(finalEnabled(scope,{...env,AMORRI_M5_ALLOW_PUBLISH:'0'}),false);});
+test('proof must match expected hash fps frames before publication',()=>{const p={mediaSha256:hash,previewFps:fps,totalFrames:6625};assert.equal(assertFinalProof(body,p),p);for(const x of [{...p,mediaSha256:'c'.repeat(64)},{...p,totalFrames:6624},{...p,previewFps:{numerator:30,denominator:1}}])assert.throws(()=>assertFinalProof(body,x));assert.equal(sameRate(fps,{numerator:60000,denominator:2002}),true);});
+test('missing metadata allowed but known 4K and wrong files denied',()=>{assert.equal(validateMeta(m,scope.mediaId),m);for(const x of [{...m,videoMediaMetadata:{width:3840,height:2160}},{...m,trashed:true},{...m,mimeType:'image/jpeg'},{...m,id:'other-id'},{...m,md5Checksum:''}])assert.throws(()=>validateMeta(x,scope.mediaId));});
+test('final resolve denies before DB when event is outside allowlist',async()=>{let reads=0;await assert.rejects(m5ResolveFinal({scope:{...scope,eventId:'other'},body:{commentId:'c',resolved:true},authorizeAdmin:async()=>true,assertProduct:async()=>true,database:{ref(){reads++;}},env}),/RESOLVE_SCOPE_DENIED/);assert.equal(reads,0);});
