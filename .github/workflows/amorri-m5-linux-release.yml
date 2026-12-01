@@ -1,8 +1,8 @@
-name: Amorri Premiere Series Linux release
+name: Amorri Premiere Version Name Linux release
 on:
   push:
     branches:
-      - 'release/premiere-series-*'
+      - 'release/premiere-name-*'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,9 +31,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" == release/premiere-series-* ]] || exit 2
-          [[ "$(git rev-parse HEAD^)" == "db3cf690c9734b328119c357a4755452fcabc35b" ]] || { echo "BASE_COMMIT_CHANGED_STOP" >&2; exit 2; }
-          [[ "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 22 ]] || { echo "UNEXPECTED_COMMIT_FILE_COUNT_STOP" >&2; exit 2; }
+          [[ "$GITHUB_REF_NAME" == release/premiere-name-* ]] || exit 2
+          [[ "$(git rev-parse HEAD^)" == "7369192efde62c23c527a8c0560047ea84882e70" ]] || { echo "BASE_COMMIT_CHANGED_STOP" >&2; exit 2; }
+          [[ "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 6 ]] || { echo "UNEXPECTED_COMMIT_FILE_COUNT_STOP" >&2; exit 2; }
           if git ls-files | grep -Ei '(^|/)(\.env($|\.(local|production|development|test)$)|id_rsa($|\.)|.*\.(pem|p12|pfx|key)$)' ; then
             echo 'TRACKED_CREDENTIAL_LIKE_FILE_STOP' >&2
             exit 2
@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --include=dev --no-audit --no-fund
-          node --test tests/premiere-review-m4-core.test.mjs tests/premiere-review-m5.test.mjs tests/premiere-resolve-pilot.test.mjs tests/premiere-final.test.mjs tests/premiere-series.test.mjs tests/video-1080-policy.test.mjs tests/r2-private-video.test.mjs tests/video-sync-utils.test.mjs
+          node --test tests/premiere-review-m4-core.test.mjs tests/premiere-review-m5.test.mjs tests/premiere-resolve-pilot.test.mjs tests/premiere-final.test.mjs tests/premiere-series.test.mjs tests/video-1080-policy.test.mjs tests/r2-private-video.test.mjs tests/video-sync-utils.test.mjs tests/delivery-version-name.test.mjs
           npm run typecheck
           npm run build -- --webpack
           test -f .next/BUILD_ID
@@ -88,7 +88,7 @@ jobs:
           test -s dist/amorri-m5-linux.tar.gz
       - uses: actions/upload-artifact@v4
         with:
-          name: amorri-premiere-series-linux-${{ github.sha }}
+          name: amorri-premiere-name-linux-${{ github.sha }}
           path: dist/*
           retention-days: 3
           if-no-files-found: error

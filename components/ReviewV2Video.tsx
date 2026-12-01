@@ -1,6 +1,7 @@
 'use client';
 /** M5 additive viewer: V1 legacy stays untouched until a published V2 version exists. */
 import {useCallback,useEffect,useRef,useState,type ReactNode,type FormEvent} from 'react';
+import {versionedDeliveryName} from '@/lib/domain/delivery-version-name.mjs';
 type Rate={numerator:number;denominator:number};
 type Version={videoVersionId:string;versionLabel?:string;totalFrames:number;previewFps:Rate;publishedAt:number};
 type Comment={id:string;frameIndex:number;name:string;text:string;resolved:boolean;createdAt:number};
@@ -9,7 +10,7 @@ const enc=encodeURIComponent;
 const fmt=(seconds:number)=>{
  const s=Math.max(0,Math.floor(seconds));return `${Math.floor(s/3600)?String(Math.floor(s/3600)).padStart(2,'0')+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 };
-export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy}:{eventId:string;productId:string;mediaId:string;token:string;title:string;legacy:ReactNode}){
+export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy,onLatestVersion}:{eventId:string;productId:string;mediaId:string;token:string;title:string;legacy:(label?:string)=>ReactNode;onLatestVersion?:(key:string,label:string)=>void}){
  const [versions,setVersions]=useState<Version[]|null>(null);
  const [legacyOriginal,setLegacyOriginal]=useState(false);
  const [listFailed,setListFailed]=useState(false);
@@ -27,10 +28,10 @@ export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy}:{ev
  },[token]);
  useEffect(()=>{let mounted=true;setVersions(null);setListFailed(false);setLegacyOriginal(false);
   void req(`${base}/review-versions-v2?productId=${enc(productId)}&mediaId=${enc(mediaId)}`)
-    .then((x:{versions:Version[];legacyOriginal?:boolean})=>{if(!mounted)return;const list=Array.isArray(x.versions)?x.versions:[];setVersions(list);setLegacyOriginal(x.legacyOriginal===true);setSelected(list[0]?.videoVersionId||'');})
+    .then((x:{versions:Version[];legacyOriginal?:boolean})=>{if(!mounted)return;const list=Array.isArray(x.versions)?x.versions:[];setVersions(list);setLegacyOriginal(x.legacyOriginal===true||list.length===0);setSelected(list[0]?.videoVersionId||'');onLatestVersion?.(JSON.stringify([eventId,productId,mediaId]),list[0]?.versionLabel||(list.length===0?'V1':''));})
     .catch(e=>{if(mounted){if(e instanceof Error&&e.message==='M5_DISABLED')setVersions([]);else setListFailed(true);}});
   return()=>{mounted=false;};
- },[base,productId,mediaId,req]);
+ },[base,eventId,productId,mediaId,req,onLatestVersion]);
  const activeScope=useRef('');
  const scoped=version?`productId=${enc(productId)}&mediaId=${enc(mediaId)}&videoVersionId=${enc(version.videoVersionId)}`:'';
  activeScope.current=scoped;
@@ -73,12 +74,12 @@ export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy}:{ev
  };
  if(listFailed)return <div role="alert" className="delivery-player-loading">Chưa kiểm tra được phiên bản video. Vui lòng tải lại trang.</div>;
  if(versions===null)return <div className="delivery-player-loading">Đang kiểm tra phiên bản video…</div>;
- if(versions.length===0)return <>{legacy}</>;
+ if(versions.length===0)return <>{legacy(legacyOriginal?"V1":undefined)}</>;
  const versionOptions=<select value={selected} onChange={e=>setSelected(e.target.value)}>{versions.map(v=><option key={v.videoVersionId} value={v.videoVersionId}>{v.versionLabel||v.videoVersionId.replace(/^VER_/,'')}</option>)}{legacyOriginal&&<option value="__ORIGINAL__">V1 (bản gốc)</option>}</select>;
- if(legacyOriginal&&selected==='__ORIGINAL__')return <section><label>Phiên bản review {versionOptions}</label>{legacy}</section>;
+ if(legacyOriginal&&selected==='__ORIGINAL__')return <section><label>Phiên bản review {versionOptions}</label>{legacy("V1")}</section>;
  return <section className="delivery-video" aria-label="Duyệt video theo phiên bản">
   <div className="delivery-video-main">
-   <h4>{title}</h4>
+   <h4>{versionedDeliveryName(title,version?.versionLabel)}</h4>
    <label>Phiên bản review{' '}
     {versionOptions}
    </label>

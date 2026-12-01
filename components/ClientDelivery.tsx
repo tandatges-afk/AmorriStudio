@@ -8,12 +8,13 @@ import './photo-feedback.css';
 import {PhotoCommentCard,usePhotoFeedback} from './PhotoFeedback';
 import {formatTimecode,parseTimecode} from '@/lib/domain/timecode';
 import {ReviewV2Video} from './ReviewV2Video';
+import {versionedDeliveryName} from '@/lib/domain/delivery-version-name.mjs';
 
 type Comment={id:string;name:string;text:string;seconds:number;createdAt:number;resolved:boolean};
 const time=formatTimecode;
 const REVIEWER_NAME_KEY='amorri:delivery-reviewer-name';
 type PlaybackMode='loading'|'r2'|'blocked';
-function VideoReview({eventId,productId,file,token}:{eventId:string;productId:string;file:DeliveryMedia;token:string}){
+function VideoReview({eventId,productId,file,token,title}:{eventId:string;productId:string;file:DeliveryMedia;token:string;title?:string}){
   const [src,setSrc]=useState(''),[mode,setMode]=useState<PlaybackMode>('loading');
   const [error,setError]=useState(''),[comments,setComments]=useState<Comment[]>([]);
   const [name,setName]=useState(''),[message,setMessage]=useState(''),[seconds,setSeconds]=useState(0),[sending,setSending]=useState(false);
@@ -90,7 +91,7 @@ function VideoReview({eventId,productId,file,token}:{eventId:string;productId:st
     }catch(err){setError(err instanceof Error?err.message:'Không thể gửi');}finally{setSending(false);}
   };
   const native=mode==='r2';
-  return <section className="delivery-video"><div className="delivery-video-main"><h4>{file.name}</h4>
+  return <section className="delivery-video"><div className="delivery-video-main"><h4>{title||file.name}</h4>
     {native?<video ref={mediaRef} src={src} controls playsInline preload="metadata"
       onTimeUpdate={e=>{const t=Math.floor(e.currentTarget.currentTime);lastPosition.current=t;if(!editingTime.current)updateSeconds(t);}}
       onSeeked={e=>{if(!editingTime.current)updateSeconds(Math.floor(e.currentTarget.currentTime));}}
@@ -189,6 +190,8 @@ function PhotoProduct({eventId,productId,files,preselected,token}:{eventId:strin
 export function ClientDelivery({eventId}:{eventId:string}){
   const [token,setToken]=useState(''),[data,setData]=useState<DeliveryPayload|null>(null),[files,setFiles]=useState<Record<string,DeliveryMedia[]>>({});
   const [busy,setBusy]=useState(true),[error,setError]=useState(''),[mediaErrors,setMediaErrors]=useState<Record<string,string>>({});
+  const [latestLabels,setLatestLabels]=useState<Record<string,string>>({});
+  const onLatestVersion=useCallback((key:string,label:string)=>{setLatestLabels(prev=>prev[key]===label?prev:{...prev,[key]:label});},[]);
   useEffect(()=>{
     // New share links keep the grant in the URL path. Messenger tracking
     // parameters may change freely without removing the access capability.
@@ -226,12 +229,12 @@ export function ClientDelivery({eventId}:{eventId:string}){
     <main className="delivery-content">
       {busy&&<div className="delivery-message">Đang xác minh link và tải sản phẩm…</div>}
       {error&&<div role="alert" className="delivery-message delivery-error">{error}</div>}
-      {data?.products.map(p=><section className="delivery-product" key={p.id}><div className="delivery-product-heading"><span>PRODUCT / {p.id}</span><h2>{p.name}</h2></div>
-        {(files[p.id]||[]).filter(f=>f.isVideo).map(f=><ReviewV2Video key={f.id} eventId={eventId} productId={p.id} mediaId={f.id} title={f.name} token={token} legacy={<VideoReview eventId={eventId} productId={p.id} file={f} token={token}/>}/>)}
+      {data?.products.map(p=>{const media=files[p.id]||[];const singleVideo=media.length===1&&media[0].isVideo;const latest=singleVideo?latestLabels[JSON.stringify([eventId,p.id,media[0].id])]:undefined;return <section className="delivery-product" key={p.id}><div className="delivery-product-heading"><span>PRODUCT / {p.id}</span><h2>{versionedDeliveryName(p.name,latest)}</h2></div>
+        {media.filter(f=>f.isVideo).map(f=>{const title=singleVideo?p.name:f.name;return <ReviewV2Video key={f.id} eventId={eventId} productId={p.id} mediaId={f.id} title={title} token={token} onLatestVersion={onLatestVersion} legacy={label=><VideoReview eventId={eventId} productId={p.id} file={f} token={token} title={versionedDeliveryName(title,label)}/>}/>;})}
         {(files[p.id]||[]).some(f=>!f.isVideo)&&<PhotoProduct key={`${p.id}:${(data.selections[p.id]||[]).join(',')}`} eventId={eventId} productId={p.id} files={files[p.id]||[]} token={token} preselected={data.selections[p.id]||[]}/>}
         {mediaErrors[p.id]&&<p role="alert" className="delivery-alert">Không tải được media: {mediaErrors[p.id]}</p>}
         {!(files[p.id]||[]).length&&!mediaErrors[p.id]&&<p className="delivery-muted">Chưa có media Drive hiển thị. Hãy liên hệ Studio hoặc dùng bàn giao tương thích nếu đây là sản phẩm YouTube.</p>}
-      </section>)}
+      </section>;})}
     </main><footer className="delivery-footer">DESIGNED FOR YOUR MEMORIES · AMORRI STUDIO</footer>
   </div>;
 }
