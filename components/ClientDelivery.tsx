@@ -97,7 +97,7 @@ function VideoReview({eventId,productId,file,token}:{eventId:string;productId:st
       onLoadedMetadata={e=>{if(lastPosition.current>0 && Number.isFinite(e.currentTarget.duration)&&lastPosition.current<e.currentTarget.duration){e.currentTarget.currentTime=lastPosition.current;}}}
       onError={e=>{void onNativeError(e);}}/>
       :mode==='loading'?<div className="delivery-player-loading">Đang chuẩn bị video…</div>
-      :<div role="alert" className="delivery-player-loading" style={{padding:'32px 16px',textAlign:'center'}}>Không thể phát clip này. Studio cần xuất và tải lên file MP4 1080p (H.264/AAC); video 4K không được hỗ trợ.</div>}
+      :<div role="alert" className="delivery-player-loading" style={{padding:'32px 16px',textAlign:'center'}}>{error||'Video chưa sẵn sàng. Vui lòng tải lại trang sau khi Studio hoàn tất xác minh.'}</div>}
     </div>
     <aside className="delivery-review"><h4>Góp ý theo timeline</h4><p className="delivery-muted">Dừng hoặc tua video tại vị trí cần chỉnh sửa. Bình luận sẽ được gắn vào đúng timeline.</p>
       <div className="delivery-comments">{comments.map(c=><div className="delivery-comment" key={c.id}>

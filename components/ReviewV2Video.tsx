@@ -2,7 +2,7 @@
 /** M5 additive viewer: V1 legacy stays untouched until a published V2 version exists. */
 import {useCallback,useEffect,useRef,useState,type ReactNode,type FormEvent} from 'react';
 type Rate={numerator:number;denominator:number};
-type Version={videoVersionId:string;totalFrames:number;previewFps:Rate;publishedAt:number};
+type Version={videoVersionId:string;versionLabel?:string;totalFrames:number;previewFps:Rate;publishedAt:number};
 type Comment={id:string;frameIndex:number;name:string;text:string;resolved:boolean;createdAt:number};
 type Payload={comments:Comment[];videoVersionId:string};
 const enc=encodeURIComponent;
@@ -11,6 +11,8 @@ const fmt=(seconds:number)=>{
 };
 export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy}:{eventId:string;productId:string;mediaId:string;token:string;title:string;legacy:ReactNode}){
  const [versions,setVersions]=useState<Version[]|null>(null);
+ const [legacyOriginal,setLegacyOriginal]=useState(false);
+ const [listFailed,setListFailed]=useState(false);
  const [selected,setSelected]=useState('');const [comments,setComments]=useState<Comment[]>([]);
  const [url,setUrl]=useState('');const [error,setError]=useState('');
  const [name,setName]=useState('');const [message,setMessage]=useState('');const [sending,setSending]=useState(false);
@@ -23,25 +25,27 @@ export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy}:{ev
    const r=await fetch(url,{...init,cache:'no-store',headers:{...headers,...init.headers}});
    const data=await r.json();if(!r.ok)throw Error(String(data.code||data.error||`HTTP_${r.status}`));return data;
  },[token]);
- useEffect(()=>{let mounted=true;
+ useEffect(()=>{let mounted=true;setVersions(null);setListFailed(false);setLegacyOriginal(false);
   void req(`${base}/review-versions-v2?productId=${enc(productId)}&mediaId=${enc(mediaId)}`)
-    .then((x:{versions:Version[]})=>{if(!mounted)return;const list=Array.isArray(x.versions)?x.versions:[];setVersions(list);setSelected(list[0]?.videoVersionId||'');})
-    .catch(()=>{if(mounted)setVersions([]);});
+    .then((x:{versions:Version[];legacyOriginal?:boolean})=>{if(!mounted)return;const list=Array.isArray(x.versions)?x.versions:[];setVersions(list);setLegacyOriginal(x.legacyOriginal===true);setSelected(list[0]?.videoVersionId||'');})
+    .catch(e=>{if(mounted){if(e instanceof Error&&e.message==='M5_DISABLED')setVersions([]);else setListFailed(true);}});
   return()=>{mounted=false;};
  },[base,productId,mediaId,req]);
+ const activeScope=useRef('');
  const scoped=version?`productId=${enc(productId)}&mediaId=${enc(mediaId)}&videoVersionId=${enc(version.videoVersionId)}`:'';
+ activeScope.current=scoped;
  const loadComments=useCallback(async()=>{
   if(!scoped)return;
-  try{const data=await req(`${base}/reviews-v2?${scoped}`) as Payload;setComments(data.comments||[]);}
-  catch(e){setError(e instanceof Error?e.message:'Không đọc được góp ý');}
+  try{const data=await req(`${base}/reviews-v2?${scoped}`) as Payload;if(activeScope.current===scoped)setComments(data.comments||[]);}
+  catch(e){if(activeScope.current===scoped)setError(e instanceof Error?e.message:'Không đọc được góp ý');}
  },[req,base,scoped]);
  const loadPlayback=useCallback(async(keepAt=0)=>{
   if(!scoped)return;
   try{
    const v=await req(`${base}/review-playback-v2?${scoped}`) as {url:string};
    if(!v.url||!v.url.startsWith('https://'))throw Error('M5_BAD_PLAYBACK');
-   setUrl(v.url);if(keepAt>0)pendingTime.current=keepAt;
-  }catch(e){setError(e instanceof Error?e.message:'Không phát được video');}
+   if(activeScope.current===scoped){setUrl(v.url);if(keepAt>0)pendingTime.current=keepAt;}
+  }catch(e){if(activeScope.current===scoped)setError(e instanceof Error?e.message:'Không phát được video');}
  },[req,base,scoped]);
  const pendingTime=useRef(0);const retry=useRef(0);
  useEffect(()=>{
@@ -67,15 +71,16 @@ export function ReviewV2Video({eventId,productId,mediaId,token,title,legacy}:{ev
   }catch(e){setError(e instanceof Error?e.message:'Không gửi được bình luận');}
   finally{setSending(false);}
  };
+ if(listFailed)return <div role="alert" className="delivery-player-loading">Chưa kiểm tra được phiên bản video. Vui lòng tải lại trang.</div>;
  if(versions===null)return <div className="delivery-player-loading">Đang kiểm tra phiên bản video…</div>;
  if(versions.length===0)return <>{legacy}</>;
+ const versionOptions=<select value={selected} onChange={e=>setSelected(e.target.value)}>{versions.map(v=><option key={v.videoVersionId} value={v.videoVersionId}>{v.versionLabel||v.videoVersionId.replace(/^VER_/,'')}</option>)}{legacyOriginal&&<option value="__ORIGINAL__">V1 (bản gốc)</option>}</select>;
+ if(legacyOriginal&&selected==='__ORIGINAL__')return <section><label>Phiên bản review {versionOptions}</label>{legacy}</section>;
  return <section className="delivery-video" aria-label="Duyệt video theo phiên bản">
   <div className="delivery-video-main">
    <h4>{title}</h4>
    <label>Phiên bản review{' '}
-    <select value={selected} onChange={e=>setSelected(e.target.value)}>
-     {versions.map(v=><option key={v.videoVersionId} value={v.videoVersionId}>{v.videoVersionId.replace(/^VER_/,'').replace(/^V0+/,'V')}</option>)}
-    </select>
+    {versionOptions}
    </label>
    {url?<video key={selected} ref={player} src={url} controls playsInline preload="metadata"
      onTimeUpdate={()=>setFrame(snapFrame())}

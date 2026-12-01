@@ -4,7 +4,10 @@
  * R2 presigned URL for an existing 1080p rendition. This route NEVER returns
  * video bytes, Vercel proxy tickets or Drive redirects.
  */
-import {findR2Video,r2PlaybackTtl} from '../../lib/server/r2-private-video.mjs';
+import {findR2Video,r2PlaybackTtl,videoObjectKeys,createPresignedR2Url} from '../../lib/server/r2-private-video.mjs';
+import {adminDatabase} from '../../lib/server/firebase-admin';
+import {headR2Video} from '../../lib/server/video-sync-r2-head.mjs';
+import {validByteProof} from '../../lib/server/video-byte-proof.mjs';
 import {checkDrive1080} from '../../lib/server/video-1080-policy.mjs';
 import {GoogleAuth} from 'google-auth-library';
 import {verifyDeliveryGrant,assertGrantProduct} from '../../lib/server/delivery-access';
@@ -135,9 +138,9 @@ export default async function handler(req,res){
   if(meta.capabilities?.canDownload===false)return sendError(res,403,'Download not permitted');
   if(!await authorized(eventId,productId,id,token,meta,event))return sendError(res,403,'Video does not belong to this product');
   const policy=checkDrive1080(meta);
-  if(!policy.ok)return sendError(res,409,policy.message,policy.code);
+  if(!policy.ok){if(policy.code!=='VIDEO_RESOLUTION_UNKNOWN')return sendError(res,409,policy.message,policy.code);const proof=(await adminDatabase().ref(`studioPlanner_v1/videoSync_v1/status/${id}`).once('value')).val();if(!validByteProof(proof,id,meta))return sendError(res,409,'Đang xác minh file MP4 gốc. Không cần xuất lại nếu video đúng chuẩn.','VIDEO_VERIFY_PENDING');}
   let r2;
-  try{r2=await findR2Video(id,meta);}
+  try{if(!policy.ok){const key=videoObjectKeys(id,meta)[0].key;const live=await headR2Video(key,process.env);if(live&&live.Size===Number(meta.size))r2={url:createPresignedR2Url('GET',key,process.env,new Date(),r2PlaybackTtl(process.env))};}else r2=await findR2Video(id,meta);}
   catch(error){console.error('[r2-video]',{code:String(error?.message||'R2_UNAVAILABLE')});return sendError(res,503,'R2 video storage unavailable');}
   if(!r2)return sendError(res,409,'Chưa có bản MP4 1080p trên R2. Admin cần đợi đồng bộ hoàn tất.','VIDEO_NOT_MIRRORED');
   return res.status(200).json({success:true,url:r2.url,expiresIn:r2PlaybackTtl(process.env),mimeType:'video/mp4',transport:'r2',quality:'1080p'});

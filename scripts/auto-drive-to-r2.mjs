@@ -13,6 +13,7 @@ import {getDatabase} from 'firebase-admin/database';
 import {pgWorkerDatabase} from '../vps/live/worker-db.mjs';
 import {driveRevision,videoObjectKeys} from '../lib/server/r2-private-video.mjs';
 import {headR2Video} from '../lib/server/video-sync-r2-head.mjs';
+import {validByteProof,validDriveBinary,verifyStored1080} from '../lib/server/video-byte-proof.mjs';
 import {checkDrive1080} from '../lib/server/video-1080-policy.mjs';
 import {ledgerSummary,sourcesFromEvents,validVideoId,validExistingVideoStat} from '../lib/server/video-sync-utils.mjs';
 
@@ -109,8 +110,7 @@ async function status(id,updates){
   if(dry||!ledgerRef)return;
   await ledgerRef.child(id).update({id,...updates,updatedAt:Date.now()});
 }
-async function r2Stat(key){
-  const item=await headR2Video(key,{
+const storageEnv=()=>({
     R2_ACCOUNT_ID:process.env.R2_ACCOUNT_ID,
     R2_BUCKET:bucket,
     R2_ACCESS_KEY_ID:process.env.RCLONE_CONFIG_R2_ACCESS_KEY_ID,
@@ -122,6 +122,7 @@ async function r2Stat(key){
     AMORRI_S3_ACCESS_KEY_ID:process.env.AMORRI_S3_ACCESS_KEY_ID,
     AMORRI_S3_SECRET_ACCESS_KEY:process.env.AMORRI_S3_SECRET_ACCESS_KEY
   });
+async function r2Stat(key){const item=await headR2Video(key,storageEnv());
   return item&&validExistingVideoStat(item)?item:null;
 }
 async function main(){
@@ -156,15 +157,16 @@ async function main(){
       if(!meta.mimeType?.startsWith('video/')||!Number.isSafeInteger(Number(meta.size))||Number(meta.size)<=0){console.warn(`Skipping non-video ${id}`);continue;}
       const revision=driveRevision(id,meta);
       const policy=checkDrive1080(meta);
-      if(!policy.ok){
+      const needsProof=!policy.ok&&policy.code==='VIDEO_RESOLUTION_UNKNOWN'&&validDriveBinary(meta);
+      if(!policy.ok&&!needsProof){
         console.warn(`BLOCKED ${id}: ${policy.code} — ${policy.message}`);
         await status(id,{state:'needs_1080p',revision,bytes:0,code:policy.code,message:policy.message});
         continue;
       }
       const {key}=videoObjectKeys(id,meta)[0];
       const existing=await r2Stat(key);
-      if(existing){
-        const old=ledger&&ledger[id];
+      const old=ledger&&ledger[id];
+      if(existing&&(!needsProof||existing.Size===Number(meta.size)&&validByteProof(old,id,meta))){
         if(!old||old.state!=='ready'||old.revision!==revision||old.bytes!==existing.Size){
           await status(id,{state:'ready',revision,key,bytes:existing.Size,source:'existing-r2'});
           tracked+=existing.Size;
@@ -172,7 +174,7 @@ async function main(){
         console.log(`SKIP existing: ${id} (${existing.Size} bytes)`);
         continue;
       }
-      if(tracked>=maxBytes){
+      if(!existing&&tracked+Number(meta.size)>maxBytes){
         console.warn(`Soft tracked-byte limit ${maxBytes} reached. No new upload started. R2 billing is independent of this estimated total.`);
         break;
       }
@@ -180,11 +182,13 @@ async function main(){
       await status(id,{state:'processing',revision,key,bytes:0,startedAt:Date.now(),message:'Đang sao chép file 1080p đã xuất sẵn'});
       console.log(`START: ${id} -> ${key}`);
       try{
-        await spawnResult(process.execPath,['scripts/sync-drive-to-r2.mjs','--id',id,'--copy-1080'],true);
+        if(!existing)await spawnResult(process.execPath,['scripts/sync-drive-to-r2.mjs','--id',id,'--copy-1080'],true);
         const result=await r2Stat(key);
         if(!result)throw Error('Video missing from R2 after successful sync');
-        await status(id,{state:'ready',revision,key,bytes:result.Size,completedAt:Date.now(),message:'Sẵn sàng phát 1080p'});
-        tracked+=result.Size;completed++;
+        const byteProof=needsProof?await verifyStored1080({id,meta,env:storageEnv()}):null;
+        if(driveRevision(id,await metadata(id))!==revision)throw Error('VIDEO_DRIVE_CHANGED');
+        await status(id,{state:'ready',revision,key,bytes:result.Size,byteProof,code:'VIDEO_1080_READY',completedAt:Date.now(),message:'Sẵn sàng phát 1080p'});
+        if(!existing||old?.state!=='ready'||old.revision!==revision)tracked+=result.Size;completed++;
         console.log(`READY: ${id} ${result.Size} bytes`);
       }catch(e){failed++;await status(id,{state:'failed',revision,key,bytes:0,message:String(e.message||e).slice(0,180)});console.error(`FAILED ${id}: ${e.message}`);}
     }catch(e){failed++;console.error(`SKIP ${id}: ${e.message}`);}

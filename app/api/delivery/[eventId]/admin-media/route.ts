@@ -24,9 +24,9 @@ export async function GET(request:Request,{params}:{params:Promise<{eventId:stri
       const media=await listDeliveryMedia(p,refresh);
       const videos=media.filter(item=>item.isVideo);
       const videoCount=videos.length;
-      const r2=videoCount?await getProductR2Readiness(videos):undefined;
-      const incompatible=videos.filter(item=>!item.width||!item.height||!(item.width>=item.height?item.width===1920&&item.height<=1080:item.height===1920&&item.width<=1080));
-      const warning=incompatible.length?`${incompatible.length} clip chưa đúng chuẩn 1080p hoặc thiếu metadata: ${incompatible.slice(0,3).map(v=>v.name+' ('+(v.width||'?')+'×'+(v.height||'?')+')').join(', ')}. 4K không được phát; hãy xuất MP4 1080p H.264/AAC và tải file mới lên Drive.`:undefined;
+      const r2=videoCount?await getProductR2Readiness(videos,{eventId,productId:id}):undefined;
+      const incompatible=videos.filter(item=>item.width&&item.height&&!(item.width>=item.height?item.width===1920&&item.height<=1080:item.height===1920&&item.width<=1080));
+      const warning=r2?.state==='ready'?undefined:incompatible.length?`${incompatible.length} clip chưa đúng chuẩn 1080p: ${incompatible.slice(0,3).map(v=>v.name+' ('+(v.width||'?')+'×'+(v.height||'?')+')').join(', ')}. 4K không được phát; hãy xuất MP4 1080p H.264/AAC và tải file mới lên Drive.`:undefined;
       const imageCount=media.filter(item=>!item.isVideo).length;
       const kind:'video'|'image'|'mixed'|'unknown'=videoCount&&imageCount?'mixed':videoCount?'video':imageCount?'image':'unknown';
       const ids=new Set(savedSelectionIds(value.favoritePhotoItems,id));

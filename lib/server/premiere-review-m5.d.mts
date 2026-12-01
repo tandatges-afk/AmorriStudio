@@ -28,6 +28,7 @@ export function m5PublishExisting(options:{
   assertMediaOwned:(scope:M5Scope)=>boolean|Promise<boolean>;
   getVerifiedMedia:(scope:M5Scope)=>M5VerifiedMedia|Promise<M5VerifiedMedia>;
   database:M5Database;
+  versionSource?:{mediaId:string;legacyOriginal:boolean};
   now?:()=>number;
 }):Promise<unknown>;
 export function m5GuestVersions(options:{

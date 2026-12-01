@@ -14,6 +14,9 @@
  */
 import { GoogleAuth } from 'google-auth-library';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { validDriveBinary } from '../lib/server/video-byte-proof.mjs';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 import { checkDrive1080,checkEncoded1080 } from '../lib/server/video-1080-policy.mjs';
@@ -96,7 +99,7 @@ async function main(){
       const meta=await driveGet(fileId,'id,size,mimeType,modifiedTime,md5Checksum,videoMediaMetadata');
       if(!meta.mimeType?.startsWith('video/') || !Number.isSafeInteger(Number(meta.size)) || Number(meta.size)<=0)throw new Error('Not a binary video');
       const eligibility=checkDrive1080(meta);
-      if(!eligibility.ok)throw new Error(`${eligibility.code}: ${eligibility.message}`);
+      if(!eligibility.ok&&!(eligibility.code==='VIDEO_RESOLUTION_UNKNOWN'&&validDriveBinary(meta)))throw new Error(`${eligibility.code}: ${eligibility.message}`);
       const keys=videoObjectKeys(fileId,meta);
       const target=keys.find(x=>x.quality==='1080p');
       const destination=`${remoteR2}:${bucket}/${target.key}`;
@@ -112,6 +115,7 @@ async function main(){
         }
         const info=await stat(source);
         if(!info.isFile()||info.size<=0)throw new Error('Video file is empty');
+        if(eligibility.code==='VIDEO_RESOLUTION_UNKNOWN'){const h=createHash('md5');for await(const c of createReadStream(source))h.update(c);if(info.size!==Number(meta.size)||h.digest('hex')!==meta.md5Checksum.toLowerCase())throw Error('VIDEO_DRIVE_BYTES_MISMATCH');}
         // Probe the actual bytes, not only Drive metadata or filename.
         const probe=await new Promise((resolve,reject)=>{
           const child=spawn('ffprobe',['-v','error','-show_entries','stream=codec_type,codec_name,pix_fmt,width,height','-show_entries','format=format_name','-of','json',source],{stdio:['ignore','pipe','pipe'],shell:false});
@@ -125,7 +129,8 @@ async function main(){
         const verified=checkEncoded1080(probe);
         if(!verified.ok)throw new Error(`${verified.code}: ${verified.message}`);
         console.log(`  VERIFIED: ${verified.width}x${verified.height}, H.264/AAC; upload unchanged (no re-encode).`);
-        await run('rclone',['copyto',source,destination,'--progress','--s3-upload-cutoff','64M','--s3-chunk-size','64M']);
+        if(driveRevision(fileId,await driveGet(fileId,'id,size,mimeType,modifiedTime,md5Checksum,videoMediaMetadata'))!==driveRevision(fileId,meta))throw Error('VIDEO_DRIVE_CHANGED');
+        await run('rclone',['copyto',source,destination,'--immutable','--progress','--s3-upload-cutoff','64M','--s3-chunk-size','64M']);
       } finally {await rm(temp,{recursive:true,force:true});}
       console.log(`  SYNCED: ${target.key}`);
     } catch(e){failed++;console.error(`  FAILED ${fileId}: ${e.message}`);}
