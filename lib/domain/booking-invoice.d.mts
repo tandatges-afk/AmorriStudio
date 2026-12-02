@@ -3,3 +3,8 @@ export function canCompleteBooking(status:unknown):boolean;
 export function completionPayload(status:unknown,version:unknown):{expectedVersion:string;changes:{status:'done'}};
 export function bookingInvoiceRows(b:{name:string;phone?:string;eventType:string;date:string;price:number;deposit:number}):InvoiceRow[];
 export function bookingInvoiceText(rows:InvoiceRow[]):string;
+export type ConfirmationBooking={id:string;name:string;phone?:string;email?:string;eventType:string;date:string;start?:string;end?:string;location?:string;price:number;deposit:number;isRuocDau?:boolean;startTrai?:string;startGai?:string;locTrai?:string;locGai?:string;phoneTrai?:string;phoneGai?:string};
+export type ServiceConfirmation={code:string;issued:string;customer:InvoiceRow[];session:InvoiceRow[];service:string;total:number;deposit:number;balance:number;excess:number};
+export function serviceConfirmation(b:ConfirmationBooking,now?:Date):ServiceConfirmation;
+export function serviceConfirmationText(p:ServiceConfirmation):string;
+export function serviceConfirmationSvg(p:ServiceConfirmation,measure?:(text:string,size:number,bold?:boolean)=>number,logo?:string):string;
