@@ -7,13 +7,15 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=new URL('../',import.meta.url);
 const read=p=>fs.readFileSync(new URL(p,root),'utf8');
-test('Google Places is server-only and VPS errors do not advise Vercel',()=>{
+test('Geoapify Places is server-only and VPS errors do not advise Vercel',()=>{
  const route=read('app/api/places/route.ts');
- assert.match(route,/process.env.GOOGLE_MAPS_API_KEY/);
+ assert.match(route,/process\.env\.GEOAPIFY_API_KEY/);
+ assert.doesNotMatch(route,/GOOGLE_MAPS_API_KEY|NEXT_PUBLIC_GEOAPIFY_API_KEY/);
  assert.match(route,/authenticatedAdmin\(request\)/);
  assert.doesNotMatch(route,/trên Vercel|Vercel không kết nối/);
- const env=read('vps/live/prod.env.example');
- assert.match(env,/# GOOGLE_MAPS_API_KEY=/);
+ const provider=read('lib/server/geoapify-places.ts');
+ assert.match(provider,/api\.geoapify\.com\/v1\/geocode\/autocomplete/);
+ assert.doesNotMatch(provider,/places\.googleapis\.com/);
 });
 test('Windows and macOS CI build actions target same VPS and avoid Firebase JSON',()=>{
  const mac=read('.github/workflows/build-amorri-macos.yml');
