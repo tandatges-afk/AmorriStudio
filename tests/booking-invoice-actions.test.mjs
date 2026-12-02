@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import {canCompleteBooking,completionPayload,bookingInvoiceRows,bookingInvoiceText} from '../lib/domain/booking-invoice.mjs';
+const b={name:'Khách A',date:'2026-12-02',eventType:'Cưới',price:12000000,deposit:3000000,note:'internal note',assignments:[{cost:12345}],products:[{url:'private-link'}]};
+test('completion only changes status and uses version',()=>assert.deepEqual(completionPayload('confirmed','a'.repeat(64)),{expectedVersion:'a'.repeat(64),changes:{status:'done'}}));
+test('pending can be completed',()=>assert.equal(canCompleteBooking('pending'),true));
+test('cancelled or done cannot be completed',()=>{for(const s of ['done','cancelled',null])assert.throws(()=>completionPayload(s,'a'.repeat(64)));});
+test('invalid version refused',()=>assert.throws(()=>completionPayload('confirmed','')));
+test('correct customer total/deposit/balance and date',()=>{const m=Object.fromEntries(bookingInvoiceRows(b));assert.equal(m['Tổng hợp đồng'],'12.000.000 đ');assert.equal(m['Tiền cọc'],'3.000.000 đ');assert.equal(m['Còn lại'],'9.000.000 đ');assert.equal(m['Ngày thực hiện'],'02/12/2026');});
+test('fully deposited balance zero',()=>assert.equal(Object.fromEntries(bookingInvoiceRows({...b,deposit:b.price}))['Còn lại'],'0 đ'));
+test('overdeposit visible separately, never negative balance',()=>{const m=Object.fromEntries(bookingInvoiceRows({...b,deposit:15000000}));assert.equal(m['Còn lại'],'0 đ');assert.equal(m['Cọc vượt hợp đồng'],'3.000.000 đ');});
+test('bad financial data cannot export',()=>{for(const price of [NaN,-1,1.5,'123'])assert.throws(()=>bookingInvoiceRows({...b,price}));});
+test('no staff or private data in shareable text',()=>{const t=bookingInvoiceText(bookingInvoiceRows(b));assert.match(t,/Khách A/);assert.doesNotMatch(t,/internal note|12345|private-link/);});
+test('newline in customer field cannot inject invoice rows',()=>assert.equal(bookingInvoiceRows({...b,name:'A\nB'})[0][1],'A B'));
+test('panel uses authenticated PATCH and dashboard refresh',()=>{const panel=readFileSync(new URL('../components/BookingDetailPanel.tsx',import.meta.url),'utf8');const dash=readFileSync(new URL('../components/Dashboard.tsx',import.meta.url),'utf8');assert.match(panel,/method:'PATCH'/);assert.match(panel,/completionPayload\(full.status,version\)/);assert.match(panel,/body.event\?\.status!=='done'/);assert.match(dash,/onCompleted=\{id=>/);});
+test('phone included only when present',()=>{assert.equal(Object.fromEntries(bookingInvoiceRows({...b,phone:'0900000000'}))['Điện thoại'],'0900000000');assert.equal(Object.fromEntries(bookingInvoiceRows(b))['Điện thoại'],undefined);});
