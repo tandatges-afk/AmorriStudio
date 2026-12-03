@@ -6,6 +6,7 @@ import { findBooking, bookingVersion, BookingStoreError } from '@/lib/server/eve
 import { saveBookingConditional, deleteBookingConditional, BookingCasError } from '@/lib/server/booking-cas';
 import { validateEventChanges, requireVersion } from '@/lib/domain/event-management';
 import { normaliseEvents } from '@/lib/domain/studio';
+import { settlementChanges } from '@/lib/domain/booking-invoice.mjs';
 import { scheduleConflict, recordValues } from '@/lib/domain/scheduling';
 import { withScheduleLock, dailyEvents, dailyBlackouts, ScheduleError } from '@/lib/server/staff-scheduling';
 import { encryptBookingArchive, ArchiveConfigurationError } from '@/lib/server/booking-archive';
@@ -70,10 +71,24 @@ async function handlePATCH(request:Request,{params}:{params:Promise<{id:string}>
     const hasAssignedStaff=recordValues(requestedAssignments===undefined?previous.value.assignments:requestedAssignments).some(a=>a.id!=null);
     const needsScheduleLock=changesHaveScheduleFields && hasAssignedStaff;
     let committedForAudit:Record<string,unknown>|null=null;
+    let settlementAudit="";
     const action=async()=>{
     const located=await findBooking(id);
-    const validated=validateEventChanges(payload.changes,located.value);
+    let requestedChanges=payload.changes;
+    if(payload.completeAndSettle===true){
+      if(located.version!==payload.expectedVersion)return json({error:'Lịch đã thay đổi. Hãy tải lại trước khi hoàn thành.'},409);
+      try{
+        requestedChanges=settlementChanges(located.value,payload.changes);
+        const oldPaid=Number(located.value.deposit),total=Number(located.value.price);
+        settlementAudit=` · Hoàn thành và tất toán: đã thu trước ${oldPaid} đ; thu thêm ${Math.max(0,total-oldPaid)} đ; tổng đã thu ${Math.max(oldPaid,total)} đ`;
+      }catch(err){return json({error:err instanceof Error?err.message:'Không thể tất toán lịch',code:'BOOKING_SETTLEMENT_INVALID'},422);}
+    }
+    const validated=validateEventChanges(requestedChanges,located.value);
     if(!validated.ok)return json({error:validated.message,code:'BOOKING_VALIDATION'},422);
+    if(payload.completeAndSettle===true){
+      const planned=settlementChanges(located.value,payload.changes);
+      if(validated.value.status!=='done'||(planned.deposit!==undefined&&validated.value.deposit!==planned.deposit))return json({error:'Không thể xác nhận số tiền tất toán. Hãy tải lại lịch.',code:'BOOKING_SETTLEMENT_VALIDATION'},422);
+    }
     if(located.version!==payload.expectedVersion)return json({error:'Lịch đã thay đổi ở một phiên khác. Hãy tải lại trước khi lưu.'},409);
     // Validate references against authoritative staff list, not the UI's cached roster.
     if(validated.value.assignments){
@@ -109,7 +124,7 @@ async function handlePATCH(request:Request,{params}:{params:Promise<{id:string}>
     const response=needsScheduleLock ? await withScheduleLock(action,targetDate) : await action();
     // Logging must not extend the scheduling lock duration. The record is already committed.
     if(committedForAudit)await audit('EVENT_UPDATED',user,committedForAudit,id,
-      `Cập nhật lịch ${String(previous.value.name||'')} ngày ${String(previous.value.date||'')}`);
+      `Cập nhật lịch ${String(previous.value.name||'')} ngày ${String(previous.value.date||'')}${settlementAudit}`);
     return response;
   }catch(err){return fail(err);}
 }
