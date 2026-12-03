@@ -25,10 +25,10 @@ export default function MigrationReadiness({embedded=false}:{embedded?:boolean})
   };
   const entries=data?[['Lịch quay/chụp',data.events],['Nhân sự',data.staff],['Ngày nghỉ',data.blackouts]] as const:[];
   return <main className="amorri-migration" style={{maxWidth:1040,margin:'0 auto',padding:embedded?'12px 0':'32px 20px',color:'var(--am-body)'}}>
-    {!embedded&&<Link href="/" style={{fontWeight:700,color:'var(--am-accent)'}}>← Về Dashboard</Link>}
+    {!embedded&&<Link href="/workspace" style={{fontWeight:700,color:'var(--am-accent)'}}>← Về Dashboard</Link>}
     <h1 style={{fontSize:32,fontWeight:800,margin:'18px 0 6px'}}>Kiểm tra dữ liệu · Studio OS 3.0</h1>
     <p style={{color:'var(--am-muted)',marginBottom:26}}>Chỉ tài khoản Admin có thể xem báo cáo này. Không hiển thị tên khách hàng, số điện thoại hoặc UID cá nhân.</p>
-    {!ready?<p>Đang kiểm tra đăng nhập…</p>:!user?<p>Bạn chưa đăng nhập. Hãy đăng nhập tại <Link href="/">Dashboard</Link> rồi quay lại.</p>:<>
+    {!ready?<p>Đang kiểm tra đăng nhập…</p>:!user?<p>Bạn chưa đăng nhập. Hãy đăng nhập tại <Link href="/workspace">Dashboard</Link> rồi quay lại.</p>:<>
       <button className="primary-button" disabled={loading} onClick={()=>void refresh()}>{loading?'Đang kiểm tra…':'Làm mới báo cáo'}</button>
       {error&&<p role="alert" style={{color:'var(--am-danger)',marginTop:14}}>{error}</p>}
       <button type="button" onClick={exportDrafts} style={{marginLeft:12,padding:'12px 14px',border:'1px solid var(--am-border)',borderRadius:10}}>Xuất bản nháp offline trên máy này</button>

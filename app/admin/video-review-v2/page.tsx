@@ -31,7 +31,7 @@ export default function AdminReviewM5Page(){
  return <main style={{maxWidth:780,margin:'40px auto',padding:'0 18px'}}>
   <h1 style={{fontSize:'1.5rem',fontWeight:700,marginBottom:12}}>Amorri — Phát hành Video Review V2/V3</h1>
   <p style={{marginBottom:16}}>Chỉ chọn video MP4 1080p đã nằm trong Google Drive của sản phẩm và đồng bộ sang RustFS. Việc xác minh đọc lại toàn bộ file trên máy chủ; không sử dụng Docker Windows. Không chọn lịch khách khi chưa được phép thí điểm.</p>
-  {loading?<p>Đang kiểm tra đăng nhập…</p>:!user?<p>Cần đăng nhập quản trị trước. <a href="/">Về trang quản trị</a></p>:
+  {loading?<p>Đang kiểm tra đăng nhập…</p>:!user?<p>Cần đăng nhập quản trị trước. <a href="/workspace">Về trang quản trị</a></p>:
    <form onSubmit={submit} style={{display:'grid',gap:12}}>
     <label>Mã lịch<input required minLength={3} value={eventId} onChange={e=>setEventId(e.target.value)}/></label>
     <label>Mã sản phẩm<input required minLength={3} value={productId} onChange={e=>setProductId(e.target.value)}/></label>

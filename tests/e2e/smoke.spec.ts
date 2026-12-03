@@ -15,7 +15,8 @@ test('health identifies the actual batch release without exposing secrets',async
 });
 
 test('homepage renders on desktop and mobile',async({page})=>{
- await page.goto('/');await expect(page).toHaveTitle(/Amorri Studio/i);
+ await page.goto('/');await expect(page).toHaveTitle(/AMORRI/i);await expect(page.locator('[data-workspace-login]').first()).toBeVisible();
+ await page.goto('/workspace');await expect(page).toHaveTitle(/Amorri Studio/i);
 });
 
 test('bookmarked /studio URL redirects without leaking data',async({request})=>{

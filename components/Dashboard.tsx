@@ -11,6 +11,7 @@ import {OperationsHub} from './OperationsHub';
 import {CalendarPlanner} from './CalendarPlanner';
 import {StudioAnalytics} from './StudioAnalytics';
 import {SystemHealth} from './SystemHealth';
+import {UniverseManager} from './UniverseManager';
 import {VideoSyncMonitor} from './VideoSyncMonitor';
 import MigrationReadiness from './MigrationReadiness';
 import './v29.css';
@@ -35,7 +36,7 @@ import { getMonthStats, monthEvents, shiftMonth, statusName } from '@/lib/domain
 import type { DashboardData, StudioEvent } from '@/lib/domain/types';
 
 type Tab = 'overview'|'calendar'|'staff'|'payroll'|'delivery'|'analytics'|'system';
-type SystemSection='health'|'activity'|'data'|'video';
+type SystemSection='health'|'activity'|'data'|'video'|'universe';
 const monthNow = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; };
 const localToday = () => { const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const take=(type:string)=>parts.find(p=>p.type===type)?.value||'';return `${take('year')}-${take('month')}-${take('day')}`; };
 const money = formatVnd;
@@ -78,6 +79,7 @@ function Login({onLogin,error,loading}:{onLogin:(identifier:string,password:stri
         <button disabled={loading} className="primary-button wide" type="submit">{loading?'Đang xác thực…':'Đăng nhập'}<ArrowRight size={17}/></button>
       </form>
       <div className="login-foot"><ShieldCheck size={16}/> Quyền truy cập được xác minh trên server.</div>
+      <a className="legacy-link" href="/">← Website Amorri</a>
       <a className="legacy-link" href="/migration">Kiểm tra an toàn dữ liệu →</a>
 
     </div></div>
@@ -302,7 +304,7 @@ export function Dashboard(){
   return <div className="shell">
     {menuOpen&&<button className="mobile-dimmer" aria-label="Đóng menu" onClick={()=>setMenuOpen(false)}/>}
     <aside className={`sidebar ${menuOpen?'sidebar-visible':''}`}>
-      <div className="brand"><div className="brand-square amorri-logo-badge"><Image src="/brand/amorri-mark.png" alt="" width={64} height={64} priority/></div><div><div className="brand-word">AMORRI<span> STUDIO</span></div><small>CREATIVE MANAGEMENT</small></div><button onClick={()=>setMenuOpen(false)} className="sidebar-close" aria-label="Đóng menu"><X size={19}/></button></div>
+      <div className="brand"><div className="brand-square amorri-logo-badge"><Image src="/brand/amorri-mark.png" alt="" width={64} height={64} priority/></div><div><div className="brand-word">AMORRI<span> STUDIO</span></div><small>STUDIO SYSTEM</small></div><button onClick={()=>setMenuOpen(false)} className="sidebar-close" aria-label="Đóng menu"><X size={19}/></button></div>
       <div className="sidebar-label">WORKSPACE</div><nav aria-label="Điều hướng chính" className="nav-items">{pages.map(p=>{
         const Icon=p.icon; return <button key={p.key} onClick={()=>goTab(p.key)} className={`nav-item ${tab===p.key?'nav-active':''}`}><Icon size={19}/><span>{p.name}</span>{tab===p.key&&<i/>}</button>;
       })}</nav>
@@ -319,11 +321,13 @@ export function Dashboard(){
         <div key={`${tab}:${tab === 'system' ? systemSection : month}`} className="amorri-view-motion">
         {tab==='system'&&<section className="ops30-system-panel">
           <div className="ops30-system-tabs" role="group" aria-label="Chức năng hệ thống">
+            <button type="button" className={systemSection==='universe'?'active':''} onClick={()=>setSystemSection('universe')}><Images size={16}/> Universe / Portfolio</button>
             <button type="button" className={systemSection==='health'?'active':''} onClick={()=>setSystemSection('health')}><ShieldCheck size={16}/> Sức khỏe</button>
             <button type="button" className={systemSection==='activity'?'active':''} onClick={()=>setSystemSection('activity')}><Activity size={16}/> Hoạt động</button>
             <button type="button" className={systemSection==='data'?'active':''} onClick={()=>setSystemSection('data')}><Settings2 size={16}/> Kiểm tra dữ liệu</button>
             <button type="button" className={systemSection==='video'?'active':''} onClick={()=>setSystemSection('video')}><Film size={16}/> Video R2</button>
           </div>
+          {systemSection==='universe'&&<UniverseManager user={user}/>}
           {systemSection==='health'&&<SystemHealth user={user}/>}
           {systemSection==='video'&&<VideoSyncMonitor user={user}/>}
           {systemSection==='data'&&<MigrationReadiness embedded/>}

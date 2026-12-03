@@ -8,5 +8,5 @@ export default async function Home({searchParams}:{searchParams:Promise<Params>}
   // Keep pre-3.0 bookmarked URLs pointing to the new authenticated pages.
   if(safeId(params.client_gallery))redirect(`/delivery/${encodeURIComponent(params.client_gallery)}`);
   if(safeId(params.staff))redirect(`/staff?staff=${encodeURIComponent(params.staff)}`);
-  return <Dashboard/>;
+  return <div className="universe-workspace"><Dashboard/></div>;
 }

@@ -20,11 +20,11 @@ export default function AdminVideoR2Page(){
   return <main style={{maxWidth:1120,margin:'40px auto',padding:'0 20px'}}>
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:16,marginBottom:22,flexWrap:'wrap'}}>
       <h1 style={{fontSize:'1.5rem',fontWeight:700}}>Hệ thống / Video R2</h1>
-      <a href="/" style={{textDecoration:'underline'}}>Về trang quản trị</a>
+      <a href="/workspace" style={{textDecoration:'underline'}}>Về trang quản trị</a>
     </div>
     {loading?<p>Đang kiểm tra đăng nhập…</p>:
       error?<p role="alert">{error}</p>:
-      !user?<p>Bạn cần <a href="/" style={{textDecoration:'underline'}}>đăng nhập Admin</a> trước khi xem trạng thái video.</p>:
+      !user?<p>Bạn cần <a href="/workspace" style={{textDecoration:'underline'}}>đăng nhập Admin</a> trước khi xem trạng thái video.</p>:
       <VideoSyncMonitor user={user}/>}
   </main>;
 }
