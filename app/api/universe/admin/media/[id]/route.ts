@@ -1,0 +1,3 @@
+import {validId} from '@/lib/domain/universe.mjs';import {json,readUniverse,requireUniverseAdmin} from '@/lib/server/universe-store';import {serveUniverseAsset} from '@/lib/server/universe-storage';
+export const runtime='nodejs';export const dynamic='force-dynamic';
+export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){const auth=await requireUniverseAdmin(request);if(auth instanceof Response)return auth;try{const {id}=await params;const state=(await readUniverse()).state;const a=validId(id)?state.assets[id]:undefined;return a?await serveUniverseAsset(request,a):json({error:'Không tìm thấy media.'},404)}catch{return json({error:'Media tạm thời không khả dụng.'},503)}}

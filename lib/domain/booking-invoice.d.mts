@@ -1,0 +1,11 @@
+export type InvoiceRow=[string,string];
+export function canCompleteBooking(status:unknown):boolean;
+export function completionPayload(status:unknown,version:unknown):{expectedVersion:string;completeAndSettle:true;changes:{status:'done'}};
+export function settlementChanges(booking:unknown,requested:unknown):{status:'done';deposit?:number};
+export function bookingInvoiceRows(b:{name:string;phone?:string;eventType:string;date:string;price:number;deposit:number;status?:unknown}):InvoiceRow[];
+export function bookingInvoiceText(rows:InvoiceRow[]):string;
+export type ConfirmationBooking={id:string;name:string;phone?:string;email?:string;eventType:string;date:string;start?:string;end?:string;location?:string;price:number;deposit:number;status?:unknown;isRuocDau?:boolean;startTrai?:string;startGai?:string;locTrai?:string;locGai?:string;phoneTrai?:string;phoneGai?:string};
+export type ServiceConfirmation={code:string;issued:string;customer:InvoiceRow[];session:InvoiceRow[];service:string;total:number;deposit:number;paidLabel:string;excessLabel:string;balance:number;excess:number};
+export function serviceConfirmation(b:ConfirmationBooking,now?:Date):ServiceConfirmation;
+export function serviceConfirmationText(p:ServiceConfirmation):string;
+export function serviceConfirmationSvg(p:ServiceConfirmation,measure?:(text:string,size:number,bold?:boolean)=>number,logo?:string):string;

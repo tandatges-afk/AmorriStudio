@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../public/universe.html',import.meta.url),'utf8');
+const js=html.split('<script id="amorri-orbit-engine-44">')[1].split('</script>')[0];
+const setup=js.slice(js.indexOf('const TAU'),js.indexOf('function mount()'));
+const ctx=vm.createContext({});vm.runInContext(setup+';globalThis.project=project',ctx);
+test('3D perspective bounded and near/far depth changes',()=>{for(let i=0;i<360;i++){const p=ctx.project(i*Math.PI/180);assert.ok(p.x>0&&p.x<640&&p.y>0&&p.y<540);assert.ok(Number.isFinite(p.p))}assert.ok(ctx.project(Math.PI/2).p>ctx.project(3*Math.PI/2).p);assert.ok(ctx.project(Math.PI/2).z>0);assert.ok(ctx.project(3*Math.PI/2).z<0)});
+test('home uses live layered scene and published brand links',()=>{const h=html.slice(html.indexOf('function home(){'),html.indexOf('function heroCurve'));assert.match(h,/orbit44-back/);assert.match(h,/orbit44-front/);assert.match(h,/orbit44-emblem/);assert.match(h,/data-orbit-brand/);assert.match(h,/editorialLogo\(b\)/);assert.match(h,/href="#\$\{b.id\}"/);assert.doesNotMatch(h,/sculpture-canvas|<video/)});
+test('orbit is paused offscreen, on focus, hover, and motion opt-out; observers cleaned',()=>{for(const marker of ['canMove()','document.hidden','visible&&!hover&&!focus','cancelAnimationFrame(frame)','io.disconnect()','ro.disconnect()','removeEventListener','prefers-reduced-motion: reduce'])assert.ok(js.includes(marker),marker)});
+test('no preview-only controls in public HTML; prior CMS and premiere retained',()=>{assert.doesNotMatch(html,/id="reviewDock"|review-only-script|logo42-preview-only/);for(const marker of ['amorri-premiere-experience','amorri-premiere-composition-41','amorri-logo-motion-42','amorri-logo-display-42','data-workspace-login','amorri-universe-session-label','render-ready'])assert.ok(html.includes(marker),marker)});

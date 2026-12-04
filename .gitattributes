@@ -1,0 +1,3 @@
+
+# POSIX shell scripts must be LF in Linux releases.
+*.sh text eol=lf

@@ -1,0 +1,17 @@
+export type Brand='studio'|'concept'|'production';
+export type Contacts={facebook:string;zalo:string;phone:string};
+export type Asset={id:string;name:string;mime:string;kind:'image'|'video'|'gif';size:number};
+export type Project={id:string;brand:Brand;group:string;name:string;type:string;desc:string;media:string[];coverIndex:number};
+export type Profiles=Partial<Record<Brand,{desc:string;short:string;logoId?:string}>>;
+export type UniverseState={version:number;drafts:Project[];published:Project[];assets:Record<string,Asset>;contacts:Contacts;publishedContacts:Contacts;profiles:Profiles;publishedProfiles:Profiles};
+export const groups:Record<Brand,string[]>;
+export function validId(v:unknown):v is string;
+export function emptyState():UniverseState;
+export function contactsOf(raw:unknown):Contacts;
+export function projectOf(raw:unknown,assets:Record<string,Asset>):Project;
+export const MAX_LOGO_BYTES:number;
+export function logoAsset(assets:Record<string,Asset>,id:unknown):Asset|undefined;
+export function applyChange(state:UniverseState,body:unknown):UniverseState;
+export function projection(state:UniverseState):{schema:number;contacts:Contacts;profiles:Partial<Record<Brand,{short:string;desc:string;logoSrc?:string}>>;projects:unknown[]};
+export function publicAsset(state:UniverseState,id:string):Asset|undefined;
+export function mediaKind(bytes:Uint8Array,mime:string):Asset['kind'];

@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../public/universe.html',import.meta.url),'utf8');
+const start=html.indexOf('function editorialFeature('),end=html.indexOf('function heroCurve',start);
+const startStory=html.indexOf('function signatureStory('),endStory=html.indexOf('function brand(',startStory);
+const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const world={studio:{id:'studio',n:'01',name:'Studio',short:'Ảnh cưới',desc:'Phim cưới'},concept:{id:'concept',n:'02',name:'Concept',short:'Ảnh concept'},production:{id:'production',n:'03',name:'Production',short:'Sự kiện'}};
+const ctx=vm.createContext({projects:[],worlds:world,esc:escape});
+vm.runInContext(html.slice(start,end)+html.slice(startStory,endStory),ctx);
+const media=(id,type='image')=>({type,src:'/api/universe/public/media/'+id,name:'Khung hình '+id});
+const project=(id,brand,items)=>({id,brand,type:'Dịch vụ',name:'Dự án '+id,desc:'Mô tả',image:items.find(m=>m.type!=='video')?.src,media:items,coverMedia:items[0]});
+test('three real brand selectors and no fabricated projects when portfolio is empty',()=>{const x=ctx.signatureWorlds();assert.equal((x.match(/data-scene-select=/g)||[]).length,3);assert.equal((x.match(/data-scene=/g)||[]).length,3);assert.doesNotMatch(x,/data-project=/);assert.equal(ctx.signatureStory(world.studio),'');assert.equal(ctx.signatureFilm(world.production),'')});
+test('brand scenes use approved logo and published project cover',()=>{ctx.projects=[project('test','studio',[media('one')])];const x=ctx.signatureStage({...world.studio,logoSrc:'/api/universe/public/media/logo'});assert.match(x,/\/api\/universe\/public\/media\/one/);assert.match(x,/\/api\/universe\/public\/media\/logo/);assert.match(x,/href="#studio"/)});
+test('story is scoped to one project and preserves media index',()=>{ctx.projects=[project('first','studio',[media('one'),media('film','video'),media('two')]),project('other','studio',[media('three'),media('four')])];const x=ctx.signatureStory(world.studio);assert.equal((x.match(/data-story-project="first"/g)||[]).length,2);assert.match(x,/data-story-index="2"/);assert.doesNotMatch(x,/data-story-project="other"|<video/)});
+test('Production opens a real video in its own project without autoplay',()=>{ctx.projects=[project('event','production',[media('still'),media('video','video')])];const x=ctx.signatureFilm(world.production);assert.match(x,/data-film-project="event"/);assert.match(x,/data-film-index="1"/);assert.doesNotMatch(x,/<video|autoplay/);assert.equal(ctx.signatureFilm(world.studio),'')});
+test('production excludes local demo and retains session, snapshot and motion controls',()=>{assert.doesNotMatch(html,/id="reviewDock"|review-only-script|id="reviewDemo"/);assert.match(html,/data-workspace-login/);assert.match(html,/fetch\('\/api\/universe\/public'/);assert.match(html,/amorri-universe-preview-ready/);assert.match(html,/id="amorri-universe-session-label"/);assert.match(html,/prefers-reduced-motion:reduce/);assert.match(html,/classList.remove\('signature-cinema'\)/)});

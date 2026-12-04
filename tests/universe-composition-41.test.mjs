@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../public/universe.html',import.meta.url),'utf8');
+const manager=readFileSync(new URL('../components/UniverseManager.tsx',import.meta.url),'utf8');
+const css=html.split('<style id="amorri-premiere-composition-41">')[1].split('</style>')[0];
+test('hero titles use independent columns, nowrap, and container sizing',()=>{assert.match(css,/grid-template-columns:minmax\(0,1\.12fr\) minmax\(0,1fr\)/);assert.match(css,/container-type:inline-size/);assert.match(css,/white-space:nowrap;overflow-wrap:normal;word-break:normal/);assert.match(css,/font-size:min\(17cqi,138px\)/);assert.match(css,/@media\(max-width:780px\)/)});
+test('cover remains full frame; caption separate; brand label only in hero',()=>{assert.match(css,/signature-main-cover>img\{[^}]*object-fit:contain/);assert.match(css,/signature-cover-caption\{position:static/);assert.match(html,/signature-cover-caption"><span><small>AMORRI \$\{b\.name\.toUpperCase\(\)\}/)});
+test('transparent composition and original logo pixels kept',()=>{assert.match(css,/background:transparent!important/);assert.match(css,/mask-image:radial-gradient/);assert.match(css,/data-logo-tone=dark/);assert.match(html,/ctx\.drawImage\(img,0,0,48,48\)/);assert.match(html,/catch\{delete slot\.dataset\.logoTone\}/)});
+test('category correction is a deliberate local draft edit, not a database rewrite',()=>{assert.match(manager,/project\.brand==='studio'&&project\.group!=='day'/);assert.match(manager,/onClick=\{\(\)=>edit\(\{group:'day',type:categories\.day\}\)\}/);assert.match(manager,/change\('save',\{project\}\)/);assert.match(manager,/change\('publish',\{id:project\.id\}\)/)});
+test('no local preview controls on production, prior features retained',()=>{assert.doesNotMatch(html,/id="reviewDock"|review-only-script/);for(const marker of ['amorri-premiere-experience','amorri-universe-session-label','data-workspace-login','amorri-universe-preview-ready','signature-cinema'])assert.ok(html.includes(marker));});

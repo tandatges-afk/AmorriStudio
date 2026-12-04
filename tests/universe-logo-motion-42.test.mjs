@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../public/universe.html',import.meta.url),'utf8');
+const css=html.split('<style id="amorri-logo-motion-42">')[1].split('</style>')[0];
+const js=html.split('<script id="amorri-logo-display-42">')[1].split('</script>')[0];
+const context=vm.createContext({});
+vm.runInContext(js.slice(js.indexOf('function alphaInset'),js.indexOf('const processed'))+';globalThis.crop=alphaInset',context);
+test('remove light panels, dark logos use a display-only contrast filter',()=>{assert.doesNotMatch(html,/data-logo-tone=dark\]\{background:#e8e4da/);assert.match(css,/background:transparent!important/);assert.match(css,/filter:invert\(1\) hue-rotate\(180deg\)/)});
+test('transparent margin crop is bounded, opaque and empty images are unchanged',()=>{let d=new Uint8Array(20*20*4);assert.equal(context.crop(d,20,20),null);d.fill(255);assert.equal(context.crop(d,20,20),null);d.fill(0);for(let y=6;y<14;y++)for(let x=5;x<15;x++)d[(y*20+x)*4+3]=255;assert.equal(context.crop(d,20,20),'inset(20.000% 15.000% 20.000% 15.000%)')});
+test('original URL retained and safe fallback for unreadable images',()=>{assert.doesNotMatch(js,/img\.src\s*=|toDataURL|fetch\(/);assert.match(js,/CSS\.supports\('object-view-box',inset\)/);assert.match(js,/catch\{/)});
+test('motion opt-out and responsive brand sizes',()=>{assert.match(css,/width:min\(340px,92%\)/);assert.match(css,/width:min\(260px,88%\)/);assert.match(css,/\.motion-off[^}]*animation:none/);assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/amorri-logo-reveal/);assert.match(css,/amorri-logo-light/)});

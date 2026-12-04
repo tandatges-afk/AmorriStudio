@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const h=readFileSync(new URL('../public/universe.html',import.meta.url),'utf8');
+const js=h.split('<script id="amorri-orbit-engine-44">')[1].split('</script>')[0];
+const ctx=vm.createContext({});vm.runInContext(js.slice(js.indexOf('const TAU'),js.indexOf('function mount()'))+';globalThis.project=project',ctx);
+test('rear orbit passes through AM wordmark area',()=>{let left=false,right=false;for(let i=0;i<360;i++){const p=ctx.project(i*Math.PI/180),x=p.x/640*836,y=p.y/540*470.5;assert.ok(p.x>0&&p.x<640&&p.y>0&&p.y<540);if(p.z<0&&y>169&&y<236){if(x>184&&x<250)left=true;if(x>260&&x<335)right=true}}assert.ok(left&&right)});
+test('wordmark occlusion remains a compound evenodd clip',()=>{assert.match(h,/clipPath id="orbit46-behind-a" clipPathUnits="objectBoundingBox"/);assert.match(h,/clip-rule="evenodd"/);assert.ok(h.match(/id="orbit46-behind-a"[^>]*><path[^>]* d="([^"]+)/)[1].length>3500)});
+test('opening one per load, respects motion and has escape and timeout',()=>{const j=h.split('<script id="amorri-bigbang-engine-47">')[1].split('</script>')[0];for(const m of ['window.top!==window.self',"!['','#home'].includes(location.hash)",'!canMove()','document.hidden','Bỏ qua','Escape','clearTimeout(deadline)','cancelAnimationFrame(raf)','setTimeout(()=>finish(),2200)','hashchange'])assert.ok(j.includes(m),m);assert.doesNotMatch(j,/setInterval|enhanceRoute\s*=/)});

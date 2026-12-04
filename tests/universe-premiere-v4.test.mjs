@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../public/universe.html',import.meta.url),'utf8');
+const js=html.split('<script id="amorri-premiere-experience">')[1].split('</script>')[0];
+const helper=js.slice(js.indexOf('const pad='),js.indexOf('let selection='));
+const c=vm.createContext({current:'home',projects:[],esc:String});
+vm.runInContext(helper+';globalThis.helpers={works,still,files,indexOfCover}',c);
+const media=(type,src)=>({type,src});
+const a=media('image','/api/universe/public/media/a'),b=media('video','/api/universe/public/media/b'),g=media('gif','/api/universe/public/media/g');
+const p={id:'a',brand:'studio',coverMedia:b,media:[a,b,g]};
+test('room selects only real projects containing media, scoped to current brand',()=>{c.projects=[p,{id:'b',brand:'concept',media:[g]},{id:'empty',brand:'studio',media:[]}];assert.equal(c.helpers.works().length,2);c.current='studio';assert.equal(c.helpers.works().length,1);assert.equal(c.helpers.works()[0].id,'a');c.current='production';assert.equal(c.helpers.works().length,0)});
+test('video cover gets still from the same project; no invented poster',()=>{assert.equal(c.helpers.still(p),a.src);assert.equal(c.helpers.still({coverMedia:b,media:[b]}),'');assert.equal(c.helpers.still({coverMedia:g,media:[a,g]}),g.src)});
+test('cover preserves selected item, mixed media stays ordered',()=>{assert.equal(c.helpers.indexOfCover(p),1);assert.deepEqual(c.helpers.files(p).map(x=>x.type),['image','video','gif'])});
+test('no room when published list is empty and no local preview tools in production',()=>{assert.match(js,/if\(!worksNode\|\|!works\(\)\.length\)return/);assert.doesNotMatch(html,/id="reviewDock"|review-only-script/)});
+test('media buttons cannot cross into a different project; video only mode explicit',()=>{assert.match(js,/if\(next<0\|\|next>=media\(\)\.length\)/);assert.match(js,/mode!=='films'\|\|m\.type==='video'/);assert.match(js,/asset\.controls=true/);assert.doesNotMatch(js,/\.autoplay\s*=\s*true|<video[^>]*autoplay/)});
+test('cleanup stops playback and slideshow, reduced motion is respected',()=>{assert.match(js,/querySelectorAll\('video'\)\.forEach\(v=>v\.pause\(\)\)/);assert.match(js,/document\.hidden&&room\?\.open/);assert.match(js,/if\(!canMove\(\)\)stop\(\)/);assert.match(js,/clearTimeout\(timer\)/)});
